@@ -1,24 +1,49 @@
 # Global LLM System Prompt for Agents (Claude Fable 5)
 
-A universal, model-agnostic system prompt framework for AI coding agents and harnesses. Derived from Claude Fable 5's system prompt, adapted to work with **GLM**, **MiniMax**, **Kimi**, **MiMo**, **DeepSeek**, **GPT**, and any other LLM.
+A universal, model-agnostic system prompt framework for AI coding agents and harnesses. Derived from Claude Fable 5's system prompt, adapted to work with **GLM**, **MiniMax**, **Kimi**, **MiMo**, **DeepSeek**, **GPT**, **Llama**, **Qwen**, **Mistral**, and any other LLM.
 
 ## What This Does
 
-Claude Fable 5 has an excellent system prompt that defines behavior, safety, search, copyright compliance, computer use, and coding agent guidelines. However, that prompt is tightly coupled to Claude/Anthropic-specific concepts (Artifacts, Anthropic API, Claude products, MCP Apps, etc.).
+Claude Fable 5 has an excellent system prompt that defines behavior, safety, search, copyright compliance, computer use, and coding agent guidelines. However, that prompt is tightly coupled to Claude/Anthropic-specific concepts.
 
-This project **extracts the universal, model-agnostic principles** from that prompt and packages them as a modular framework with **model-specific configuration files** that adapt the prompt for different LLM providers. You get the same quality of agent guidance, but it works with any model.
+This project **extracts the universal, model-agnostic principles** from that prompt and packages them as a modular framework with:
+
+1. **Model-specific configuration files** that adapt the prompt for different LLM providers
+2. **Three prompt tiers** (full, standard, lite) that scale the prompt size based on model capability
+3. **Auto-detection** that automatically picks the right prompt for any model — no manual config needed
+4. **Token optimization** — small models get small prompts (1.3K tokens), large models get full prompts (9K tokens)
+
+## Key Features
+
+- **Auto-detect any model** — pass a model name, get the optimal prompt automatically
+- **No extra token cost** — prompt size is optimized per model's context window
+- **Small models don't hang** — lite tier (1.3K tokens) for models with 8K context
+- **50+ models registered** — GLM, MiniMax, Kimi, MiMo, DeepSeek, GPT, Llama, Qwen, Mistral, Phi, Gemma
+- **Works with any harness** — OpenClaw, Hermes, OpenCode, Claude Code, Cline, Roo Code, Continue, or custom
+
+## Prompt Tiers
+
+| Tier | ~Tokens | ~Chars | Target Models | Sections |
+|------|---------|--------|---------------|----------|
+| `full` | ~9,000 | ~36,000 | Large models (32K+ context) | All 8 sections |
+| `standard` | ~4,000 | ~15,000 | Mid-size models (16K+ context) | 6 essential sections |
+| `lite` | ~1,300 | ~5,000 | Small models (8K context) | 3 core sections |
+
+**Token savings**: Standard tier saves ~57%, lite tier saves ~87% compared to full tier.
 
 ## Supported Models
 
-| Config | Label | Provider | Key Features |
-|--------|-------|----------|-------------|
-| `default` | Default (Universal) | Any | Model-agnostic, works everywhere |
-| `glm` | GLM | Zhipu AI | Native function calling, code interpreter |
-| `minimax` | MiniMax | MiniMax | Multilingual, M1 reasoning model |
-| `kimi` | Kimi | Moonshot AI | 2M token context, agentic tool use |
-| `mimo` | MiMo | Xiaomi | RL-trained reasoning, coding focus |
-| `deepseek` | DeepSeek | DeepSeek AI | R1 reasoning, Coder specialization |
-| `gpt` | GPT | OpenAI | Vision, structured outputs, code interpreter |
+| Config | Provider | Example Models |
+|--------|----------|---------------|
+| `default` | Any | Universal fallback for unregistered models |
+| `glm` | Zhipu AI | GLM-4, GLM-5, GLM-5.2, ChatGLM |
+| `minimax` | MiniMax | abab6.5, MiniMax-M1, MiniMax-Text-01 |
+| `kimi` | Moonshot AI | Kimi K2, moonshot-v1 (8K/32K/128K) |
+| `mimo` | Xiaomi | MiMo-7B-RL, MiMo-VL-7B |
+| `deepseek` | DeepSeek AI | DeepSeek-V3, R1, Coder |
+| `gpt` | OpenAI | GPT-4o, GPT-4 Turbo, o1, o3, o4-mini |
+
+Also auto-detects: Llama 3.1, Qwen2, Mistral, Gemma 2, Phi-3, and more.
 
 ## Quick Start
 
@@ -29,127 +54,184 @@ git clone https://github.com/jkjk82687-commits/global-llm-system-prompt-for-agen
 cd global-llm-system-prompt-for-agents
 ```
 
-### Build a System Prompt
+### Auto-Detect (Recommended for Harnesses)
 
 ```bash
-# Build for a specific model
+# Auto-detect model and build the optimal prompt
+node src/build.js --auto glm-4-plus
+node src/build.js --auto gpt-4o
+node src/build.js --auto mistral-7b
+```
+
+### Build Specific Config/Tier
+
+```bash
+# Build for a specific config (full tier by default)
 node src/build.js --config glm
 
-# Build for all models
-node src/build.js --all
+# Build with a specific tier
+node src/build.js --config kimi --tier standard
+node src/build.js --config default --tier lite
+
+# Build all configs × all tiers (21 prompts)
+node src/build.js --all-tiers
 
 # List available configs
 node src/build.js --list
 
-# Custom output directory
-node src/build.js --config kimi --output ./my-prompts/
+# List all registered models
+node src/build.js --list-models
 ```
-
-Built prompts are saved to `dist/system-prompt-<config>.md`.
 
 ### Use Programmatically
 
 ```javascript
-const { generatePrompt, listConfigs } = require('./src/index');
+const { autoGenerate, generatePrompt } = require('./src/index');
 
-// Generate a system prompt for GLM
-const glmPrompt = generatePrompt('glm');
+// ─── Auto-detect (recommended for harnesses) ────────────────────────────────
+// Pass any model name — get the optimal prompt automatically
+const result = autoGenerate('glm-4-plus');
+console.log(result.prompt);   // The system prompt string
+console.log(result.config);   // 'glm'
+console.log(result.tier);     // 'full'
+console.log(result.reason);   // Why this config/tier was chosen
 
-// Generate for Kimi
-const kimiPrompt = generatePrompt('kimi');
+// Small model → automatically gets lite tier (1.3K tokens, not 9K)
+const lite = autoGenerate('mistral-7b');
+console.log(lite.tier);       // 'lite'
 
-// Generate with custom options
-const customPrompt = generatePrompt('deepseek', {
-  agentName: 'MyAgent',
-  creator: 'MyCompany',
-  includeApiNotes: false
-});
+// Unknown model → safe fallback to standard tier
+const unknown = autoGenerate('some-new-model');
+console.log(unknown.tier);    // 'standard'
 
-// List available configs
-console.log(listConfigs());
-// ['default', 'deepseek', 'glm', 'gpt', 'kimi', 'minimax', 'mimo']
+// ─── Manual config + tier ───────────────────────────────────────────────────
+const prompt = generatePrompt('kimi', { tier: 'standard' });
 ```
 
-### Use with an API
+### Harness Integration (One Line)
 
 ```javascript
-const { generatePrompt } = require('./src/index');
+const { autoGenerate } = require('./src/index');
 
-const systemPrompt = generatePrompt('glm');
+// In your harness, before calling the LLM API:
+const { prompt } = autoGenerate(modelName);
 
-const response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${process.env.GLM_API_KEY}`
-  },
-  body: JSON.stringify({
-    model: 'glm-4-plus',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: 'Write a Python function to parse JSON safely.' }
-    ]
-  })
-});
-
-const data = await response.json();
-console.log(data.choices[0].message.content);
+// Use as system message
+messages: [
+  { role: 'system', content: prompt },
+  { role: 'user', content: userMessage }
+]
 ```
 
-See [`examples/api-integration.js`](examples/api-integration.js) for a complete example.
+That's it. Your harness now auto-adapts to any model — large or small, known or unknown.
+
+See [`examples/harness-integration.js`](examples/harness-integration.js) for a full demo.
 
 ## Project Structure
 
 ```
 global-llm-system-prompt-for-agents/
-├── configs/                    # Model-specific configuration files
-│   ├── default.json            # Universal (model-agnostic)
-│   ├── glm.json                # GLM (Zhipu AI)
-│   ├── minimax.json            # MiniMax
-│   ├── kimi.json               # Kimi (Moonshot AI)
-│   ├── mimo.json               # MiMo (Xiaomi)
-│   ├── deepseek.json           # DeepSeek
-│   └── gpt.json                # GPT (OpenAI)
+├── configs/                        # Model-specific configuration files
+│   ├── default.json                # Universal (model-agnostic)
+│   ├── glm.json                    # GLM (Zhipu AI)
+│   ├── minimax.json                # MiniMax
+│   ├── kimi.json                   # Kimi (Moonshot AI)
+│   ├── mimo.json                   # MiMo (Xiaomi)
+│   ├── deepseek.json               # DeepSeek
+│   └── gpt.json                    # GPT (OpenAI)
 ├── src/
-│   ├── core/                   # Modular prompt sections (model-agnostic)
-│   │   ├── identity.md         # Agent identity & core principles
-│   │   ├── behavior.md         # Tone, formatting, evenhandedness
-│   │   ├── safety.md           # Refusal handling, user wellbeing
-│   │   ├── search.md           # Web search & information retrieval
-│   │   ├── copyright.md        # Copyright compliance rules
-│   │   ├── computer_use.md     # File handling, artifacts, environment
-│   │   ├── coding_agent.md     # Coding-specific behavior
-│   │   └── tool_use.md         # Tool use & function calling
-│   ├── build.js                # Build script (CLI + programmatic)
-│   └── index.js                # Programmatic API
+│   ├── core/                       # Modular prompt sections
+│   │   ├── identity.md             # Full tier: agent identity
+│   │   ├── behavior.md             # Full tier: tone, formatting
+│   │   ├── safety.md               # Full tier: refusal handling
+│   │   ├── search.md               # Full tier: web search
+│   │   ├── copyright.md            # Full tier: copyright compliance
+│   │   ├── computer_use.md         # Full tier: file handling
+│   │   ├── coding_agent.md         # Full tier: coding behavior
+│   │   ├── tool_use.md             # Full tier: function calling
+│   │   ├── standard/               # Standard tier (condensed, ~4K tokens)
+│   │   │   ├── identity.md
+│   │   │   ├── behavior.md
+│   │   │   ├── safety.md
+│   │   │   ├── search.md
+│   │   │   ├── coding_agent.md
+│   │   │   └── tool_use.md
+│   │   └── lite/                   # Lite tier (minimal, ~1.3K tokens)
+│   │       ├── identity.md
+│   │       ├── safety.md
+│   │       └── coding_agent.md
+│   ├── model-registry.js           # 50+ model registry with auto-detection
+│   ├── build.js                    # Build script (CLI + programmatic)
+│   └── index.js                    # Programmatic API
 ├── examples/
-│   ├── api-usage.js            # Basic API usage example
-│   └── api-integration.js      # Full API integration example
-├── dist/                      # Built prompts (generated)
+│   ├── api-usage.js                # Basic API usage
+│   ├── api-integration.js          # Full API integration
+│   └── harness-integration.js      # Harness auto-detection demo
+├── dist/                           # Built prompts (generated, gitignored)
 ├── package.json
 ├── LICENSE
 └── README.md
 ```
 
-## How It Works
+## How Auto-Detection Works
 
-1. **Core sections** (`src/core/*.md`) contain the universal, model-agnostic prompt content — behavior rules, safety guidelines, search instructions, copyright compliance, coding agent behavior, etc. These are the same regardless of which model you use.
+1. **Model registry** (`src/model-registry.js`) maps 50+ model names to their capabilities (context window, function calling support, min prompt tier)
+2. When you call `autoGenerate(modelName)`, it looks up the model and picks the best config + tier
+3. **Large models** (32K+ context) → `full` tier (~9K tokens)
+4. **Mid-size models** (16K+ context) → `standard` tier (~4K tokens)
+5. **Small models** (8K context) → `lite` tier (~1.3K tokens)
+6. **Unknown models** → safe fallback to `standard` tier with `default` config
 
-2. **Config files** (`configs/*.json`) define model-specific settings:
-   - Agent identity (name, creator, interface)
-   - Which core sections to include/skip
-   - Tool calling format (native function calling, XML, etc.)
-   - Model-specific overrides (reasoning style, multilingual, long context, etc.)
-   - API notes (endpoint, model strings, streaming, temperature)
-   - Available features (web search, code execution, vision, etc.)
+This prevents small models from hanging on large prompts and minimizes token cost for all models.
 
-3. **Build script** (`src/build.js`) assembles a complete system prompt by:
-   - Reading the config file
-   - Loading the enabled core sections
-   - Applying model-specific overrides
-   - Injecting tool format instructions
-   - Adding feature flags and API notes
-   - Writing the final prompt to `dist/`
+## CLI Reference
+
+```bash
+# Auto-detect (recommended)
+node src/build.js --auto <model>              # Auto-detect model, pick best tier
+
+# Manual build
+node src/build.js                             # Build default config (full tier)
+node src/build.js --config <name>             # Build specific config (full tier)
+node src/build.js --config <name> --tier <t>  # Build with specific tier
+
+# Bulk build
+node src/build.js --all                       # Build all configs (full tier)
+node src/build.js --all-tiers                 # Build all configs × all tiers
+
+# Info
+node src/build.js --list                      # List available configs
+node src/build.js --list-models               # List registered models
+node src/build.js --help                      # Show help
+```
+
+## API Reference
+
+### `autoGenerate(modelName, options)` — Recommended
+
+Auto-detects the best config and tier for a model, then generates the prompt.
+
+- `modelName` (string): Any model name (e.g., `'glm-4-plus'`, `'gpt-4o'`, `'mistral-7b'`)
+- `options` (object, optional): `{ agentName, creator, includeApiNotes }`
+- Returns: `{ prompt, config, tier, modelInfo, reason }`
+
+### `generatePrompt(configName, options)`
+
+Generates a prompt for a specific config and tier.
+
+- `configName` (string): Config name (e.g., `'glm'`, `'kimi'`, `'default'`)
+- `options` (object, optional): `{ tier, agentName, creator, includeApiNotes }`
+- Returns: `string` — The system prompt
+
+### `listModels()`
+
+Returns all registered models with their capabilities.
+
+### `autoDetect(modelName)`
+
+Returns detection info without generating the prompt.
+
+- Returns: `{ config, tier, modelInfo, reason }`
 
 ## Creating a Custom Config
 
@@ -167,14 +249,9 @@ Create a new JSON file in `configs/`:
     "interface": "a software development environment"
   },
   "sections": {
-    "identity": true,
-    "behavior": true,
-    "safety": true,
-    "search": true,
-    "copyright": true,
-    "computer_use": true,
-    "coding_agent": true,
-    "tool_use": true
+    "identity": true, "behavior": true, "safety": true,
+    "search": true, "copyright": true, "computer_use": true,
+    "coding_agent": true, "tool_use": true
   },
   "tool_format": {
     "type": "native_function_calling",
@@ -183,150 +260,45 @@ Create a new JSON file in `configs/`:
     "multi_tool": "Supports parallel function calls."
   },
   "overrides": {},
-  "knowledge_cutoff": "2025-01",
-  "features": {
-    "web_search": true,
-    "code_execution": true,
-    "file_creation": true
-  }
+  "features": { "web_search": true, "code_execution": true }
 }
 ```
 
-Then build it:
+Then register your model in `src/model-registry.js`:
 
-```bash
-node src/build.js --config my-model
+```javascript
+'my-model-name': { contextWindow: 32768, minPromptTier: 'standard', functionCalling: true, config: 'my-model' },
 ```
 
-## What Was Removed from the Original Claude Fable 5 Prompt
+## What Was Removed from Claude Fable 5
 
-The following Claude/Anthropic-specific elements were removed or generalized:
-
-- **Product information** — Claude products, Anthropic branding, model strings, pricing
-- **Anthropic reminders** — image_reminder, cyber_warning, system_warning, etc.
-- **Artifacts system** — Claude's specific artifact rendering, React component constraints, browser storage restrictions
-- **MCP Apps** — Claude's third-party MCP app suggestion system
-- **Anthropic API in artifacts** — "Claudeception" API calling from within artifacts
-- **Claude-specific tools** — ask_user_input_v0, present_files, recipe_display_v0, places_map_display_v0, weather_fetch, fetch_sports_data, recommend_claude_apps, search_mcp_registry, suggest_connectors
-- **Claude-specific paths** — /mnt/user-data/uploads, /mnt/skills/public, /home/claude
-- **Network configuration** — Claude's specific allowed domains list
-- **Filesystem configuration** — Claude's read-only mount points
-- **Memory system** — Claude's specific memory system references
-- **Persistent storage** — Claude's window.storage API for artifacts
-- **Citation format** — Claude's specific `{antml:cite}` tag format
+- Product information (Claude products, Anthropic branding, model strings)
+- Anthropic reminders (image_reminder, cyber_warning, etc.)
+- Artifacts system (Claude's specific rendering, React constraints)
+- MCP Apps (Claude's third-party app suggestion system)
+- Anthropic API in artifacts ("Claudeception")
+- Claude-specific tools (ask_user_input, present_files, recipe_display, etc.)
+- Claude-specific paths (/mnt/user-data/uploads, /mnt/skills/public, /home/claude)
+- Network/filesystem configuration (Claude's allowed domains, read-only mounts)
+- Memory system, persistent storage API
+- Citation format (`{antml:cite}` tags)
 
 ## What Was Kept (Universal Principles)
 
-- **Behavior & tone** — warm, professional, minimal formatting, honest
-- **Safety & refusal handling** — no harmful content, user wellbeing, mental health
-- **Search guidelines** — when to search, how to search, evaluating results
-- **Copyright compliance** — quotation limits, paraphrasing rules, hard limits
-- **Computer use** — file creation, artifact usage, package management
-- **Coding agent behavior** — code quality, problem solving, iterative approach
-- **Tool use** — function calling, tool selection, when to ask questions
-- **Evenhandedness** — political neutrality, presenting multiple perspectives
-- **Mistake handling** — accountability, self-respect, graceful corrections
-
-## Integration with Agent Harnesses
-
-### Roo Code / Cline / Continue
-
-Use the built prompt as your custom system prompt:
-
-```bash
-# Build the prompt
-node src/build.js --config glm
-
-# Copy to your agent's config
-copy dist\system-prompt-glm.md %USERPROFILE%\.roo\custom-prompt.md
-```
-
-### OpenClaw / Custom Agent
-
-```javascript
-const { generatePrompt } = require('global-llm-system-prompt-for-agents');
-
-const systemPrompt = generatePrompt('kimi');
-
-// Pass to your agent framework
-agent.setSystemPrompt(systemPrompt);
-```
-
-### Python (via subprocess)
-
-```python
-import subprocess
-import json
-
-result = subprocess.run(
-    ['node', 'src/build.js', '--config', 'glm', '--output', '-'],
-    capture_output=True, text=True, cwd='/path/to/global-llm-system-prompt-for-agents'
-)
-
-# Or use the programmatic API via a small wrapper
-# See examples/python-wrapper.py
-```
-
-## CLI Reference
-
-```bash
-# Build default config
-node src/build.js
-
-# Build specific config
-node src/build.js --config <name>
-
-# Build all configs
-node src/build.js --all
-
-# List available configs
-node src/build.js --list
-
-# Custom output directory
-node src/build.js --config <name> --output <dir>
-
-# Help
-node src/build.js --help
-```
-
-## API Reference
-
-### `generatePrompt(configName, options)`
-
-Generates a system prompt for the specified configuration.
-
-- `configName` (string): Configuration name (e.g., `'glm'`, `'kimi'`, `'default'`)
-- `options` (object, optional):
-  - `agentName` (string): Override the agent name
-  - `creator` (string): Override the creator
-  - `includeApiNotes` (boolean): Include API notes (default: `true`)
-- Returns: `string` — The assembled system prompt
-
-### `listConfigs()`
-
-Returns an array of available configuration names.
-
-- Returns: `string[]`
-
-### `getConfig(configName)`
-
-Returns the configuration object for a specific config.
-
-- `configName` (string): Configuration name
-- Returns: `Object` — The configuration object
-
-### `getAllConfigs()`
-
-Returns an array of all configuration objects.
-
-- Returns: `Object[]`
+- Behavior & tone (warm, professional, minimal formatting)
+- Safety & refusal handling (no harmful content, user wellbeing)
+- Search guidelines (when/how to search, evaluating results)
+- Copyright compliance (quotation limits, paraphrasing rules)
+- Computer use (file creation, artifact usage)
+- Coding agent behavior (code quality, problem solving)
+- Tool use (function calling, tool selection)
+- Evenhandedness (political neutrality, multiple perspectives)
+- Mistake handling (accountability, self-respect)
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).
 
 ## Acknowledgments
 
-This project is derived from the Claude Fable 5 system prompt. The universal principles (behavior, safety, search, copyright, coding) are adapted from Anthropic's excellent prompt engineering work, stripped of Claude/Anthropic-specific elements and made model-agnostic for the broader AI community.
-
-Claude Fable 5 and Claude are products of Anthropic. This project is not affiliated with or endorsed by Anthropic.
+Derived from the Claude Fable 5 system prompt. The universal principles are adapted from Anthropic's prompt engineering work, stripped of Claude/Anthropic-specific elements and made model-agnostic for the broader AI community. Claude Fable 5 and Claude are products of Anthropic. This project is not affiliated with or endorsed by Anthropic.
