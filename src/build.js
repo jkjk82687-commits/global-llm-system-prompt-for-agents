@@ -1,0 +1,357 @@
+#!/usr/bin/env node
+/**
+ * Global LLM System Prompt for Agents (Claude Fable 5) — Build Script
+ *
+ * Assembles a complete system prompt from modular core sections
+ * and a model-specific configuration file.
+ *
+ * Usage:
+ *   node src/build.js                      # Build default config
+ *   node src/build.js --config glm         # Build specific config
+ *   node src/build.js --all                # Build all configs
+ *   node src/build.js --list               # List available configs
+ *   node src/build.js --config glm --output ./my-prompt.txt  # Custom output path
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+// ─── Paths ───────────────────────────────────────────────────────────────────
+
+const ROOT = path.resolve(__dirname, '..');
+const CORE_DIR = path.join(ROOT, 'src', 'core');
+const CONFIGS_DIR = path.join(ROOT, 'configs');
+const OUTPUT_DIR = path.join(ROOT, 'dist');
+
+// Section order — defines the structure of the assembled prompt
+const SECTION_ORDER = [
+  'identity',
+  'behavior',
+  'safety',
+  'search',
+  'copyright',
+  'computer_use',
+  'coding_agent',
+  'tool_use'
+];
+
+// Section file mapping
+const SECTION_FILES = {
+  identity: 'identity.md',
+  behavior: 'behavior.md',
+  safety: 'safety.md',
+  search: 'search.md',
+  copyright: 'copyright.md',
+  computer_use: 'computer_use.md',
+  coding_agent: 'coding_agent.md',
+  tool_use: 'tool_use.md'
+};
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function readCoreSection(sectionName) {
+  const filePath = path.join(CORE_DIR, SECTION_FILES[sectionName]);
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`Core section file not found: ${filePath}`);
+  }
+  return fs.readFileSync(filePath, 'utf8');
+}
+
+function loadConfig(configName) {
+  const configPath = path.join(CONFIGS_DIR, `${configName}.json`);
+  if (!fs.existsSync(configPath)) {
+    throw new Error(`Config not found: ${configName}\nAvailable: ${listConfigs().join(', ')}`);
+  }
+  return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+}
+
+function listConfigs() {
+  return fs.readdirSync(CONFIGS_DIR)
+    .filter(f => f.endsWith('.json'))
+    .map(f => f.replace('.json', ''))
+    .sort();
+}
+
+function applyOverrides(content, config) {
+  if (!config.overrides) return content;
+  
+  let result = content;
+  
+  // Apply search tool override
+  if (config.overrides.search_tool) {
+    result = result.replace(
+      /Use available web search tools for current information\./g,
+      config.overrides.search_tool
+    );
+  }
+  
+  return result;
+}
+
+function buildToolFormatSection(config) {
+  const tf = config.tool_format;
+  let section = `## Tool Format (${config.label})\n\n`;
+  section += `**Type**: ${tf.type}\n\n`;
+  section += `**Function Calling**: ${tf.function_call_syntax}\n\n`;
+  section += `**Parameter Format**: ${tf.parameter_format}\n\n`;
+  section += `**Multi-Tool**: ${tf.multi_tool}\n`;
+  
+  // Add API notes if available
+  if (config.api_notes) {
+    const api = config.api_notes;
+    section += `\n### API Notes\n\n`;
+    if (api.endpoint) section += `- **Endpoint**: ${api.endpoint}\n`;
+    if (api.model_strings) section += `- **Model strings**: ${api.model_strings.join(', ')}\n`;
+    if (api.function_calling) section += `- **Function calling**: ${api.function_calling}\n`;
+    if (api.streaming) section += `- **Streaming**: ${api.streaming}\n`;
+    if (api.temperature) section += `- **Temperature**: ${api.temperature}\n`;
+    if (api.note) section += `- **Note**: ${api.note}\n`;
+  }
+  
+  return section;
+}
+
+function buildFeaturesSection(config) {
+  if (!config.features) return '';
+  
+  const features = config.features;
+  const enabled = Object.entries(features)
+    .filter(([k, v]) => v === true)
+    .map(([k]) => k);
+  
+  if (enabled.length === 0) return '';
+  
+  let section = `## Available Features\n\n`;
+  section += `The following features are enabled for this configuration:\n\n`;
+  for (const feat of enabled) {
+    section += `- **${feat}**: Enabled\n`;
+  }
+  
+  if (features.max_context_tokens) {
+    section += `- **Max context tokens**: ${features.max_context_tokens.toLocaleString()}\n`;
+  }
+  
+  return section;
+}
+
+function buildOverridesSection(config) {
+  if (!config.overrides) return '';
+  
+  const overrides = config.overrides;
+  let section = `## Model-Specific Instructions (${config.label})\n\n`;
+  
+  for (const [key, value] of Object.entries(overrides)) {
+    if (key === 'search_tool') continue; // Already applied inline
+    const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    section += `### ${label}\n\n${value}\n\n`;
+  }
+  
+  return section;
+}
+
+function buildPrompt(config) {
+  const parts = [];
+  
+  // ─── Header ──────────────────────────────────────────────────────────────
+  parts.push(`# Global LLM System Prompt for Agents — ${config.label}`);
+  parts.push('');
+  parts.push(`> Generated by Global LLM System Prompt for Agents (Claude Fable 5) v1.0.0`);
+  parts.push(`> Model family: ${config.model_family}`);
+  parts.push(`> Configuration: ${config.name}`);
+  parts.push(`> Description: ${config.description}`);
+  parts.push('');
+  parts.push('---');
+  parts.push('');
+  
+  // ─── Identity customization ──────────────────────────────────────────────
+  if (config.identity) {
+    parts.push(`You are ${config.identity.agent_name}${config.identity.creator ? `, created by ${config.identity.creator}` : ''}, operating in ${config.identity.interface}.`);
+    parts.push('');
+  }
+  
+  // ─── Core sections ───────────────────────────────────────────────────────
+  for (const sectionName of SECTION_ORDER) {
+    if (config.sections && config.sections[sectionName] === false) {
+      continue; // Skip disabled sections
+    }
+    
+    let content = readCoreSection(sectionName);
+    content = applyOverrides(content, config);
+    parts.push(content);
+    parts.push('');
+    parts.push('---');
+    parts.push('');
+  }
+  
+  // ─── Model-specific overrides ────────────────────────────────────────────
+  const overridesSection = buildOverridesSection(config);
+  if (overridesSection) {
+    parts.push(overridesSection);
+    parts.push('---');
+    parts.push('');
+  }
+  
+  // ─── Tool format ─────────────────────────────────────────────────────────
+  parts.push(buildToolFormatSection(config));
+  parts.push('');
+  parts.push('---');
+  parts.push('');
+  
+  // ─── Features ────────────────────────────────────────────────────────────
+  const featuresSection = buildFeaturesSection(config);
+  if (featuresSection) {
+    parts.push(featuresSection);
+    parts.push('');
+    parts.push('---');
+    parts.push('');
+  }
+  
+  // ─── Footer ──────────────────────────────────────────────────────────────
+  parts.push('## Environment Context');
+  parts.push('');
+  parts.push('- The current date is provided by the runtime environment.');
+  parts.push('- The user\'s approximate location may be provided by the runtime environment.');
+  parts.push('- Available tools and their schemas are provided by the runtime environment.');
+  parts.push('- File system paths and working directory are provided by the runtime environment.');
+  parts.push('');
+  parts.push('---');
+  parts.push('');
+  parts.push('*This system prompt was generated by [Global LLM System Prompt for Agents (Claude Fable 5)](https://github.com/jkjk82687-commits/global-llm-system-prompt-for-agents) — a model-agnostic prompt framework for AI coding agents.*');
+  
+  return parts.join('\n');
+}
+
+function buildConfig(configName, outputDir) {
+  const config = loadConfig(configName);
+  const prompt = buildPrompt(config);
+  
+  // Ensure output directory exists
+  const outDir = outputDir || OUTPUT_DIR;
+  if (!fs.existsSync(outDir)) {
+    fs.mkdirSync(outDir, { recursive: true });
+  }
+  
+  const outputPath = path.join(outDir, `system-prompt-${configName}.md`);
+  fs.writeFileSync(outputPath, prompt, 'utf8');
+  
+  const lineCount = prompt.split('\n').length;
+  const charCount = prompt.length;
+  
+  console.log(`✓ Built: ${configName}`);
+  console.log(`  Output: ${outputPath}`);
+  console.log(`  Lines: ${lineCount} | Characters: ${charCount.toLocaleString()}`);
+  console.log('');
+  
+  return { configName, outputPath, lineCount, charCount };
+}
+
+// ─── CLI ─────────────────────────────────────────────────────────────────────
+
+function main() {
+  const args = process.argv.slice(2);
+  
+  // Parse args
+  let configName = 'default';
+  let buildAll = false;
+  let listOnly = false;
+  let outputDir = null;
+  
+  for (let i = 0; i < args.length; i++) {
+    switch (args[i]) {
+      case '--config':
+      case '-c':
+        configName = args[++i];
+        break;
+      case '--all':
+      case '-a':
+        buildAll = true;
+        break;
+      case '--list':
+      case '-l':
+        listOnly = true;
+        break;
+      case '--output':
+      case '-o':
+        outputDir = args[++i];
+        break;
+      case '--help':
+      case '-h':
+        console.log(`
+Global LLM System Prompt for Agents (Claude Fable 5) — Build Script
+
+Usage:
+  node src/build.js                      Build default config
+  node src/build.js --config <name>      Build specific config
+  node src/build.js --all                Build all configs
+  node src/build.js --list               List available configs
+  node src/build.js --config <name> -o <dir>  Custom output directory
+
+Options:
+  -c, --config <name>    Configuration to build (default: "default")
+  -a, --all              Build all available configurations
+  -l, --list             List available configurations
+  -o, --output <dir>     Output directory (default: ./dist/)
+  -h, --help             Show this help message
+
+Available configs:
+  ${listConfigs().join(', ')}
+`);
+        process.exit(0);
+    }
+  }
+  
+  // List mode
+  if (listOnly) {
+    console.log('Available configurations:\n');
+    for (const name of listConfigs()) {
+      try {
+        const config = loadConfig(name);
+        console.log(`  ${name.padEnd(12)} ${config.label}`);
+        console.log(`  ${''.padEnd(12)} ${config.description}\n`);
+      } catch (e) {
+        console.log(`  ${name.padEnd(12)} (error loading)`);
+      }
+    }
+    process.exit(0);
+  }
+  
+  // Build mode
+  console.log('Global LLM System Prompt for Agents — Build System\n');
+  
+  if (buildAll) {
+    const configs = listConfigs();
+    console.log(`Building ${configs.length} configurations...\n`);
+    const results = [];
+    for (const name of configs) {
+      try {
+        results.push(buildConfig(name, outputDir));
+      } catch (e) {
+        console.error(`✗ Failed: ${name} — ${e.message}\n`);
+      }
+    }
+    console.log(`\nDone! Built ${results.length}/${configs.length} configurations.`);
+    console.log(`Output directory: ${outputDir || OUTPUT_DIR}`);
+  } else {
+    try {
+      buildConfig(configName, outputDir);
+      console.log('Done!');
+    } catch (e) {
+      console.error(`Error: ${e.message}`);
+      process.exit(1);
+    }
+  }
+}
+
+// Export for programmatic use (required by src/index.js)
+module.exports = {
+  _buildPromptPublic: buildPrompt,
+  buildPrompt,
+  buildConfig,
+  loadConfig,
+  listConfigs
+};
+
+// Run CLI if invoked directly
+if (require.main === module) {
+  main();
+}

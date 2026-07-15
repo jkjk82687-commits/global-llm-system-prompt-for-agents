@@ -1,0 +1,49 @@
+{
+  "name": "glm",
+  "label": "GLM (Zhipu AI / ChatGLM)",
+  "description": "Configuration for GLM models (GLM-4, GLM-5, ChatGLM series) from Zhipu AI. Supports native function calling and web search via Zhipu API.",
+  "model_family": "glm",
+  "identity": {
+    "agent_name": "GLM Assistant",
+    "creator": "Zhipu AI",
+    "interface": "a software development environment powered by GLM"
+  },
+  "sections": {
+    "identity": true,
+    "behavior": true,
+    "safety": true,
+    "search": true,
+    "copyright": true,
+    "computer_use": true,
+    "coding_agent": true,
+    "tool_use": true
+  },
+  "tool_format": {
+    "type": "native_function_calling",
+    "function_call_syntax": "Use GLM's native function calling format. Define tools using the standard JSON schema format in the tools parameter. The model will return tool_calls in the response.",
+    "parameter_format": "Parameters are passed as a JSON object in the arguments field of each tool_call.",
+    "multi_tool": "GLM supports parallel function calls. Multiple tool_calls can be returned in a single response."
+  },
+  "overrides": {
+    "search_tool": "Use the web_search tool (Zhipu API) for current information. The search tool returns results with titles, URLs, and snippets.",
+    "tool_priority": "GLM's built-in web search is preferred over external search tools when available."
+  },
+  "knowledge_cutoff": "varies by GLM model version",
+  "features": {
+    "web_search": true,
+    "web_fetch": true,
+    "image_search": false,
+    "code_execution": true,
+    "file_creation": true,
+    "artifacts": false,
+    "memory": false,
+    "code_interpreter": true
+  },
+  "api_notes": {
+    "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+    "model_strings": ["glm-4", "glm-4-plus", "glm-4-flash", "glm-5", "glm-5.2"],
+    "function_calling": "Supported via tools parameter with JSON schema definitions",
+    "streaming": "Supported with stream: true",
+    "temperature": "Default 0.7, range 0-1"
+  }
+}

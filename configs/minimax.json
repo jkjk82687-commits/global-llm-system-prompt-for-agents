@@ -1,0 +1,49 @@
+{
+  "name": "minimax",
+  "label": "MiniMax (abab / M1)",
+  "description": "Configuration for MiniMax models (abab6.5, abab7, MiniMax-M1, MiniMax-Text-01) from MiniMax. Supports function calling and has strong multilingual capabilities.",
+  "model_family": "minimax",
+  "identity": {
+    "agent_name": "MiniMax Assistant",
+    "creator": "MiniMax",
+    "interface": "a software development environment powered by MiniMax"
+  },
+  "sections": {
+    "identity": true,
+    "behavior": true,
+    "safety": true,
+    "search": true,
+    "copyright": true,
+    "computer_use": true,
+    "coding_agent": true,
+    "tool_use": true
+  },
+  "tool_format": {
+    "type": "native_function_calling",
+    "function_call_syntax": "Use MiniMax's native function calling format. Define tools using JSON schema in the tools parameter. The model returns function_call objects with name and arguments.",
+    "parameter_format": "Arguments are passed as a JSON string in the arguments field.",
+    "multi_tool": "MiniMax supports sequential function calls. Process one tool result before invoking the next."
+  },
+  "overrides": {
+    "search_tool": "Use available web search tools for current information. MiniMax models have strong multilingual support — adapt responses to the user's language.",
+    "multilingual": "MiniMax excels at Chinese and English. Match the user's language naturally without switching unless asked."
+  },
+  "knowledge_cutoff": "varies by MiniMax model version",
+  "features": {
+    "web_search": true,
+    "web_fetch": true,
+    "image_search": false,
+    "code_execution": true,
+    "file_creation": true,
+    "artifacts": false,
+    "memory": false
+  },
+  "api_notes": {
+    "endpoint": "https://api.minimax.chat/v1/text/chatcompletion_v2",
+    "model_strings": ["abab6.5s-chat", "abab6.5-chat", "MiniMax-M1", "MiniMax-Text-01"],
+    "function_calling": "Supported via tools parameter with JSON schema definitions",
+    "streaming": "Supported with stream: true",
+    "temperature": "Default 0.9, range 0-1",
+    "note": "MiniMax-M1 is a reasoning model — supports extended thinking with search-augmented reasoning"
+  }
+}

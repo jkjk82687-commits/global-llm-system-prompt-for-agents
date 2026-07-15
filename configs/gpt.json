@@ -1,0 +1,53 @@
+{
+  "name": "gpt",
+  "label": "GPT (OpenAI / Azure OpenAI)",
+  "description": "Configuration for GPT models (GPT-4o, GPT-4 Turbo, o1, o3, o4-mini) from OpenAI. Supports native function calling, code interpreter, and various tools.",
+  "model_family": "gpt",
+  "identity": {
+    "agent_name": "GPT Assistant",
+    "creator": "OpenAI",
+    "interface": "a software development environment powered by GPT"
+  },
+  "sections": {
+    "identity": true,
+    "behavior": true,
+    "safety": true,
+    "search": true,
+    "copyright": true,
+    "computer_use": true,
+    "coding_agent": true,
+    "tool_use": true
+  },
+  "tool_format": {
+    "type": "native_function_calling",
+    "function_call_syntax": "Use OpenAI's native function calling format. Define tools using JSON schema in the tools parameter with type: 'function'. The model returns tool_calls in the response with id, type, and function fields.",
+    "parameter_format": "Arguments are passed as a JSON string in the function.arguments field. Parse the JSON to extract parameter values.",
+    "multi_tool": "GPT supports parallel function calls. Multiple tool_calls can be returned in a single response. Process all tool results before continuing."
+  },
+  "overrides": {
+    "search_tool": "Use available web search tools for current information. GPT-4o has built-in web search in some interfaces.",
+    "reasoning": "For o1/o3/o4-mini models: These are reasoning models. Provide clear problem statements and let the model reason. Avoid overly detailed step-by-step instructions — the model's internal reasoning handles this. For GPT-4o: Use explicit step-by-step instructions for complex tasks.",
+    "structured_outputs": "GPT models support structured outputs (JSON mode). Use response_format: { type: 'json_object' } or JSON schema for structured responses."
+  },
+  "knowledge_cutoff": "varies by GPT model version",
+  "features": {
+    "web_search": true,
+    "web_fetch": true,
+    "image_search": false,
+    "code_execution": true,
+    "file_creation": true,
+    "artifacts": false,
+    "memory": false,
+    "code_interpreter": true,
+    "vision": true,
+    "structured_outputs": true
+  },
+  "api_notes": {
+    "endpoint": "https://api.openai.com/v1/chat/completions",
+    "model_strings": ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "o1", "o1-mini", "o3", "o3-mini", "o4-mini"],
+    "function_calling": "Native function calling via tools parameter with type: 'function'",
+    "streaming": "Supported with stream: true",
+    "temperature": "GPT-4o: 0-2 (default 1.0). o-series: not supported or limited.",
+    "note": "o-series reasoning models do not support system prompts in the traditional sense — use developer messages instead. Temperature and top_p are not supported on o1+."
+  }
+}

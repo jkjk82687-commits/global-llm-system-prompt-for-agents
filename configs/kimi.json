@@ -1,0 +1,51 @@
+{
+  "name": "kimi",
+  "label": "Kimi (Moonshot AI)",
+  "description": "Configuration for Kimi models (moonshot-v1, Kimi K2) from Moonshot AI. Supports function calling and has an exceptionally long context window (up to 2M tokens).",
+  "model_family": "kimi",
+  "identity": {
+    "agent_name": "Kimi Assistant",
+    "creator": "Moonshot AI",
+    "interface": "a software development environment powered by Kimi"
+  },
+  "sections": {
+    "identity": true,
+    "behavior": true,
+    "safety": true,
+    "search": true,
+    "copyright": true,
+    "computer_use": true,
+    "coding_agent": true,
+    "tool_use": true
+  },
+  "tool_format": {
+    "type": "native_function_calling",
+    "function_call_syntax": "Use Kimi's native function calling format (OpenAI-compatible). Define tools using JSON schema in the tools parameter. The model returns tool_calls in the response.",
+    "parameter_format": "Parameters are passed as a JSON object string in the arguments field.",
+    "multi_tool": "Kimi supports parallel function calls. Multiple tool_calls can be returned in a single response."
+  },
+  "overrides": {
+    "search_tool": "Use available web search tools for current information. Kimi has built-in web search capability in some interfaces.",
+    "long_context": "Kimi supports up to 2M token context. When processing large documents or codebases, include as much relevant context as possible rather than truncating."
+  },
+  "knowledge_cutoff": "varies by Kimi model version",
+  "features": {
+    "web_search": true,
+    "web_fetch": true,
+    "image_search": false,
+    "code_execution": true,
+    "file_creation": true,
+    "artifacts": false,
+    "memory": false,
+    "long_context": true,
+    "max_context_tokens": 2000000
+  },
+  "api_notes": {
+    "endpoint": "https://api.moonshot.cn/v1/chat/completions",
+    "model_strings": ["moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k", "kimi-k2-0905-preview", "kimi-k2-turbo-preview"],
+    "function_calling": "OpenAI-compatible function calling via tools parameter",
+    "streaming": "Supported with stream: true",
+    "temperature": "Default 0.3, range 0-1",
+    "note": "Kimi K2 is an agentic model optimized for tool use and coding tasks"
+  }
+}
